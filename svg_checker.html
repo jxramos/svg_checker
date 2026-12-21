@@ -263,6 +263,34 @@
     }
 
 
+    // --- Zoom & Pan State ---
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
+    container.style.overflow = 'hidden';
+    container.style.cursor = 'grab';
+
+    function applyTransform() {
+      const svg = container.querySelector('svg');
+      if (svg) {
+        svg.style.transformOrigin = '0 0';
+        svg.style.transform = 'translate(' + panX + 'px, ' + panY + 'px) scale(' + scale + ')';
+      }
+    }
+
+    function resetView() {
+      scale = 1;
+      panX = 0;
+      panY = 0;
+      applyTransform();
+    }
+
+
+
     fileInput.addEventListener('change', (event) => {
       const file = event.target.files[0];
       if (!file) return;
@@ -368,7 +396,7 @@
             edge.setAttribute('x2', cp.pointB.x);
             edge.setAttribute('y2', cp.pointB.y);
             edge.setAttribute('stroke', '#C403C4');
-            edge.setAttribute('stroke-width', 0.4*strokeWidth);
+            edge.setAttribute('stroke-width', 0.4 * strokeWidth);
             path.parentNode.appendChild(edge); // append inside the same parent group to preserve Inkscape layer transforms
           });
         });
@@ -381,7 +409,57 @@
         // Render SVG
         container.innerHTML = '';
         container.appendChild(svgElement);
+        resetView();
       };
+
+      // --- Zoom & Pan Event Listeners ---
+      container.addEventListener('wheel', (e) => {
+        const svg = container.querySelector('svg');
+        if (!svg) return;
+        e.preventDefault();
+
+        const rect = container.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        const newScale = Math.min(Math.max(0.1, scale * zoomFactor), 50);
+
+        // Adjust pan so the point under the cursor stays stationary
+        panX = mouseX - (mouseX - panX) * (newScale / scale);
+        panY = mouseY - (mouseY - panY) * (newScale / scale);
+        scale = newScale;
+
+        applyTransform();
+      }, { passive: false });
+
+      container.addEventListener('mousedown', (e) => {
+        if (!container.querySelector('svg') || e.button !== 0) return;
+        isPanning = true;
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
+        container.style.cursor = 'grabbing';
+        e.preventDefault(); // Prevent native drag-ghosting
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        panX = e.clientX - startX;
+        panY = e.clientY - startY;
+        applyTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!isPanning) return;
+        isPanning = false;
+        container.style.cursor = 'grab';
+      });
+
+      // Double-click anywhere in the container to reset zoom and pan
+      container.addEventListener('dblclick', () => {
+        if (container.querySelector('svg')) resetView();
+      });
+
 
       reader.readAsText(file);
     });

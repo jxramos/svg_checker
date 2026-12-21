@@ -11,3 +11,7 @@ form a pair with the first element of the pair highligted with a transparent red
 
 This tooling is useful to analyze complex SVG paths that have overlapping nodes that can present complications when used
 in laser engraving applications.
+
+## Interaction
+Once the image is displayed and loaded you may pan and zoom into the image using a drag and drop mouse input for panning
+and by rolling the mouse wheel to zoom. Double clicking the image will reset the view of the image.
