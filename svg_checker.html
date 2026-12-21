@@ -97,6 +97,7 @@
       <div>Height: <span id="info-height">—</span></div>
       <div>Units: <span id="info-units">—</span></div>
       <div>ViewBox: <span id="info-viewbox">—</span></div>
+      <div>Number Close Nodes: <span id="info-close-nodes-count">—</span></div>
     </div>
   </div>
 
@@ -114,6 +115,7 @@
     const infoHeight = document.getElementById('info-height');
     const infoUnits = document.getElementById('info-units');
     const infoViewbox = document.getElementById('info-viewbox');
+    const infoCloseNodesCount = document.getElementById('info-close-nodes-count')
 
     // Helper function to split a dimension string (e.g., "210mm" or "100") into number and unit
     function parseDimension(attrValue) {
@@ -279,6 +281,7 @@
           infoHeight.textContent = '—';
           infoUnits.textContent = '—';
           infoViewbox.textContent = '—';
+          infoCloseNodesCount.textContent = '—';
           return;
         }
 
@@ -338,7 +341,13 @@
           const d = path.getAttribute('d');
           if (!d) return;
 
+          // find all the close node pairs for this path
           closePairs = findCloseSvgNodes(d, minDistance.value);
+
+          // update the SVG info with the found node count
+          infoCloseNodesCount.textContent = closePairs.length
+
+          // annotate the SVG path with those close nodes
           closePairs.forEach(cp => {
 
             // mark the A point of the pair to use as the basis of the highlight
@@ -350,13 +359,21 @@
             marker.setAttribute('fill', 'rgba(255, 0, 0, 0.33)');
             marker.setAttribute('stroke', '#FF00FF');
             marker.setAttribute('stroke-width', strokeWidth);
+            path.parentNode.appendChild(marker); // append inside the same parent group to preserve Inkscape layer transforms
 
-            // Append inside the same parent group to preserve Inkscape layer transforms
-            path.parentNode.appendChild(marker);
+            // draw a line from point A to B to reveal the close pairing in question
+            const edge = document.createElementNS(svgNS, 'line')
+            edge.setAttribute('x1', cp.pointA.x);
+            edge.setAttribute('y1', cp.pointA.y);
+            edge.setAttribute('x2', cp.pointB.x);
+            edge.setAttribute('y2', cp.pointB.y);
+            edge.setAttribute('stroke', '#C403C4');
+            edge.setAttribute('stroke-width', 0.4*strokeWidth);
+            path.parentNode.appendChild(edge); // append inside the same parent group to preserve Inkscape layer transforms
           });
         });
 
-        // Ensure XML namespace exists on the root <svgElement>
+        // Ensure XML namespace exists on the root <svg> element
         if (!svgElement.getAttribute('xmlns')) {
           svgElement.setAttribute('xmlns', svgNS);
         }
