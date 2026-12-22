@@ -13,5 +13,12 @@ This tooling is useful to analyze complex SVG paths that have overlapping nodes 
 in laser engraving applications.
 
 ## Interaction
+
+### Pan and Zoom
 Once the image is displayed and loaded you may pan and zoom into the image using a drag and drop mouse input for panning
 and by rolling the mouse wheel to zoom. Double clicking the image will reset the view of the image.
+
+### Node Review Table
+Clicking on the close nodes table will zero into that node on the image.
+
+Use the review checkbox to mark those nodes already manually reviewed and dealt with. Checking a row's checkbox will hide that node's circular targeting annotation overlay so you may focus on the next problematic node.

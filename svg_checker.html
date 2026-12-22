@@ -78,6 +78,16 @@
     .placeholder {
       color: #888;
     }
+
+    /* table row styles for node review */
+    #close-nodes-table-wrapper tr.is-checked {
+      color: #999;
+      background-color: #eee;
+    }
+
+    #close-nodes-table-wrapper tr.is-checked td {
+      color: inherit;
+    }
   </style>
 </head>
 
@@ -152,6 +162,7 @@
       }
 
       const headers = [
+        '', // for interactive checkbox marking it reviewed
         'Pair#',
         'Distance',
         'Index<sub>A</sub>',
@@ -178,6 +189,9 @@
 
       const rowsHtml = pairs.map((cp, idx) => `
     <tr data-pair-idx="${idx}" style="border-bottom: 1px solid #eee; cursor: pointer;" title="Click to zoom to this node pair">
+      <td style="padding: 8px 10px;" title="Mark this close pair reviewed">
+        <input type="checkbox" class="row-check" aria-label="Mark this pair reviewed">
+      </td>
       <td style="padding: 8px 10px;">${idx + 1}</td>
       <td style="padding: 8px 10px;">${cp.distance.toFixed(6)}</td>
       <td style="padding: 8px 10px;">${cp.indexA}</td>
@@ -217,6 +231,7 @@
 
       const rows = tableWrapper.querySelectorAll('tbody tr');
       rows.forEach((row) => {
+        // image centering row clicking interaction
         row.addEventListener('click', () => {
           rows.forEach(r => r.style.backgroundColor = '');
           row.style.backgroundColor = '#eef4ff';
@@ -224,8 +239,23 @@
           const pair = pairs[Number(row.dataset.pairIdx)];
           focusOnPair(pair);
         });
+
+        // row review marking
+        row.querySelector('.row-check').addEventListener('click', (event) => {
+          event.stopPropagation(); // Don't trigger the row's zoom/selection click
+        });
+        row.querySelector('.row-check').addEventListener('change', (event) => {
+          const checked = event.currentTarget.checked;
+          const pair = pairs[Number(row.dataset.pairIdx)];
+
+          row.classList.toggle('is-checked', checked);
+
+          if (pair.markerEl) {
+            pair.markerEl.style.display = checked ? 'none' : '';
+          }
+        });
       });
-    }
+    } // renderCloseNodesTable
 
 
     /**
