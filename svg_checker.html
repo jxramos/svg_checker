@@ -162,6 +162,8 @@
         'X<sub>A</sub>',
         'Y<sub>A</sub>',
         'Subpath<sub>A</sub>',
+        'SubpathNodeIdx<sub>A</sub>',
+        'SubpathNodeCount<sub>A</sub>',
         'Index<sub>B</sub>',
         'CMD<sub>B</sub>',
         'Offset<sub>B</sub>',
@@ -170,6 +172,8 @@
         'X<sub>B</sub>',
         'Y<sub>B</sub>',
         'Subpath<sub>B</sub>',
+        'SubpathNodeIdx<sub>B</sub>',
+        'SubpathNodeCount<sub>B</sub>',
       ];
 
       const rowsHtml = pairs.map((cp, idx) => `
@@ -184,6 +188,8 @@
       <td style="padding: 8px 10px;">${cp.pointA.x}</td>
       <td style="padding: 8px 10px;">${cp.pointA.y}</td>
       <td style="padding: 8px 10px;">${cp.pointA.subpathId}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.subpathNodeIdx}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.subpathNodeCount}</td>
       <td style="padding: 8px 10px;">${cp.indexB}</td>
       <td style="padding: 8px 10px;">${cp.pointB.cmd}</td>
       <td style="padding: 8px 10px;">${cp.pointB.offset}</td>
@@ -192,6 +198,8 @@
       <td style="padding: 8px 10px;">${cp.pointB.x}</td>
       <td style="padding: 8px 10px;">${cp.pointB.y}</td>
       <td style="padding: 8px 10px;">${cp.pointB.subpathId}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.subpathNodeIdx}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.subpathNodeCount}</td>
     </tr>
   `).join('');
 
@@ -228,14 +236,16 @@
      * @property {string} y_raw - The verbatim Y coordinate of the node as found in the svg text file.
      * @property {number} x - The X coordinate of the node.
      * @property {number} y - The Y coordinate of the node.
-     * @property {number} subpathId - The zero-based index of the SVG subpath containing the node.
+     * @property {number} subpathId - The one-based index of the SVG subpath containing the node.
+     * @property {number} subpathNodeIdx - The one-based index of the node's position in the SVG subpath containing the node.
+     * @property {number} subpathNodeCount - The node count of the SVG subpath containing the node.
      */
 
     /**
      * @typedef {Object} CloseNodePair
      * @property {number} distance - The Euclidean distance between pointA and pointB.
-     * @property {number} indexA - The index of the first node in the parsed node list.
-     * @property {number} indexB - The index of the second node in the parsed node list.
+     * @property {number} indexA - The token index of the first node in the parsed node list.
+     * @property {number} indexB - The token index of the second node in the parsed node list.
      * @property {SvgPathNode} pointA - The first node in the pair.
      * @property {SvgPathNode} pointB - The second node in the pair.
      */
@@ -256,7 +266,8 @@
         offset: m.index
       }));
       const nodes = [];
-      let i = 0, cmd = '', cx = 0, cy = 0, x_raw = 0, y_raw = 0, sx = 0, sy = 0, subpathId = 0;
+      const subpathNodeCounts = [];
+      let i = 0, cmd = '', cx = 0, cy = 0, x_raw = 0, y_raw = 0, sx = 0, sy = 0, subpathId = 0, subpathNodeCount = 0;
 
 
       while (i < tokens.length) {
@@ -269,6 +280,7 @@
           case 'M':
             // subpaths in svg paths are those substring segments that begin with a move command
             subpathId++;
+            subpathNodeCount = 1; // move command coordinates are always the first node
             idx_token = i++;
             offset = tokens[idx_token].offset;
             x_raw = tokens[idx_token].raw;
@@ -276,34 +288,38 @@
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
             sx = cx; sy = cy;
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             cmd = isRel ? 'l' : 'L'; // Subsequent coordinate pairs act as LineTo
             break;
           case 'L':
           case 'T':
+            subpathNodeCount++;
             idx_token = i++;
             offset = tokens[idx_token].offset;
             x_raw = tokens[idx_token].raw;
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'H':
+            subpathNodeCount++;
             idx_token = i++;
             offset = tokens[idx_token].offset;
             x_raw = tokens[idx_token].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'V':
+            subpathNodeCount++;
             idx_token = i++;
             offset = tokens[idx_token].offset;
             y_raw = tokens[idx_token].raw;
             cy = (isRel ? cy : 0) + parseFloat(y_raw)
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'C':
+            subpathNodeCount++;
             i += 4; // Skip control points (x1, y1, x2, y2)
             idx_token = i++;
             offset = tokens[idx_token].offset;
@@ -311,10 +327,11 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'S':
           case 'Q':
+            subpathNodeCount++;
             i += 2; // Skip control point (x1, y1)
             idx_token = i++;
             offset = tokens[idx_token].offset;
@@ -322,9 +339,10 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'A':
+            subpathNodeCount++;
             i += 5; // Skip rx, ry, x-axis-rotation, large-arc-flag, sweep-flag
             idx_token = i++;
             offset = tokens[idx_token].offset;
@@ -332,10 +350,15 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'Z':
+            // end of subpath
             cx = sx; cy = sy;
+
+            // retain the subpath's node count
+            subpathNodeCounts.push(subpathNodeCount)
+            subpathNodeCount = 0; // reset the node count
             break;
         }
       } // end while
@@ -380,6 +403,11 @@
               const distSq = dx * dx + dy * dy;
 
               if (distSq <= rSquared) {
+                // augment the points with the total number of nodes in the subpath they were a member of
+                prev['subpathNodeCount'] = subpathNodeCounts[prev.subpathId - 1]
+                p['subpathNodeCount'] = subpathNodeCounts[p.subpathId - 1]
+
+                // accept this close pair
                 closePairs.push({
                   indexA: prevIdx,
                   indexB: idx,
@@ -573,7 +601,6 @@
         // update the SVG info with the found node count
         infoCloseNodesCount.textContent = allClosePairs.length;
 
-
         // Ensure XML namespace exists on the root <svg> element
         if (!svgElement.getAttribute('xmlns')) {
           svgElement.setAttribute('xmlns', svgNS);
@@ -640,6 +667,9 @@
       reader.readAsText(file);
     });
   </script>
+  <footer>
+    <p hidden><small>Dedicated to the memory of F.R. Ramos.</small></p>
+  </footer>
 </body>
 
 </html>
