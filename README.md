@@ -10,7 +10,7 @@ The second input defines the minimum radial distance threshold beneath which two
 form a pair with the first element of the pair highligted with a transparent red filled circle with a magenta outline.
 
 This tooling is useful to analyze complex SVG paths that have overlapping nodes that can present complications when used
-in laser engraving applications.
+in for instance laser engraving applications.
 
 ## Interaction
 
@@ -22,3 +22,9 @@ and by rolling the mouse wheel to zoom. Double clicking the image will reset the
 Clicking on the close nodes table will zero into that node on the image.
 
 Use the review checkbox to mark those nodes already manually reviewed and dealt with. Checking a row's checkbox will hide that node's circular targeting annotation overlay so you may focus on the next problematic node.
+
+
+## SVG File Review
+Some helpful regexes to break apart subpaths in the svg path's `d` attribute for manual review and comprehension.
+
+Tokenize the `d` attribute by commands `([^0-9, .-])`, replace with `\n$1`

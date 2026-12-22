@@ -565,7 +565,7 @@
         if (rawViewBox && rawViewBox.trim() !== '') {
           const vbParts = rawViewBox.trim().split(/[\s,]+/);
           if (vbParts.length === 4) {
-            infoViewbox.textContent = `${rawViewBox.trim()} (min-x: ${vbParts[0]}, min-y: ${vbParts[1]}, w: ${vbParts[2]}, h: ${vbParts[3]})`;
+            infoViewbox.textContent = `min-x: ${vbParts[0]}, min-y: ${vbParts[1]}, w: ${vbParts[2]}, h: ${vbParts[3]}`;
           } else {
             infoViewbox.textContent = rawViewBox.trim();
           }
@@ -576,7 +576,6 @@
         // Construct full W3C namespaces dynamically to avoid truncation
         console.info("Analyzing svg path information.")
         const svgNS = 'http://www.' + 'w3.org/2000/svg';
-        const xhtmlNS = 'http://www.' + 'w3.org/1999/xhtml';
 
         // Clean up any existing debug markers from previous runs
         svgElement.querySelectorAll('.debug-close-node-marker').forEach(el => el.remove());
