@@ -152,9 +152,22 @@
       }
 
       const headers = [
-        'Pair#', 'Distance',
-        'Index A', 'Subpath A', 'X A', 'Y A', 'X_raw A', 'Y_raw A',
-        'Index B', 'Subpath B', 'X B', 'Y B', 'X_raw B', 'Y_raw B'
+        'Pair#',
+        'Distance',
+        'Index A',
+        'Offset A',
+        'X_raw A',
+        'Y_raw A',
+        'X A',
+        'Y A',
+        'Subpath A',
+        'Index B',
+        'Offset B',
+        'X_raw B',
+        'Y_raw B',
+        'X B',
+        'Y B',
+        'Subpath B',
       ];
 
       const rowsHtml = pairs.map((cp, idx) => `
@@ -162,17 +175,19 @@
       <td style="padding: 8px 10px;">${idx + 1}</td>
       <td style="padding: 8px 10px;">${cp.distance.toFixed(6)}</td>
       <td style="padding: 8px 10px;">${cp.indexA}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.subpathId}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.offset}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.x_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.y_raw}</td>
       <td style="padding: 8px 10px;">${cp.pointA.x}</td>
       <td style="padding: 8px 10px;">${cp.pointA.y}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.x_raw}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.y_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.subpathId}</td>
       <td style="padding: 8px 10px;">${cp.indexB}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.subpathId}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.offset}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.x_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.y_raw}</td>
       <td style="padding: 8px 10px;">${cp.pointB.x}</td>
       <td style="padding: 8px 10px;">${cp.pointB.y}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.x_raw}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.y_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.subpathId}</td>
     </tr>
   `).join('');
 
@@ -203,11 +218,12 @@
 
     /**
      * @typedef {Object} SvgPathNode
-     * @property {number} subpathId - The zero-based index of the SVG subpath containing the node.
+     * @property {number} offset - The zero-based character offset of the command token the node point was taken from.
+     * @property {string} x_raw - The verbatim X coordinate of the node as found in the svg text file.
+     * @property {string} y_raw - The verbatim Y coordinate of the node as found in the svg text file.
      * @property {number} x - The X coordinate of the node.
      * @property {number} y - The Y coordinate of the node.
-     * @property {number} x_raw - The verbatim X coordinate of the node as found in the svg text file.
-     * @property {number} y_raw - The verbatim Y coordinate of the node as found in the svg text file.
+     * @property {number} subpathId - The zero-based index of the SVG subpath containing the node.
      */
 
     /**
@@ -229,69 +245,89 @@
      */
     function findCloseSvgNodes(dAttribute, radius = 1e-6, ignoreSubpathClosure = true) {
       // 1. Extract absolute anchor points from SVG path 'd' string
-      const tokens = dAttribute.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) || [];
+      const tokenRe = /[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g;
+      const tokens = [...dAttribute.matchAll(tokenRe)].map(m => ({
+        raw: m[0],
+        offset: m.index
+      }));
       const nodes = [];
       let i = 0, cmd = '', cx = 0, cy = 0, x_raw = 0, y_raw = 0, sx = 0, sy = 0, subpathId = 0;
 
 
       while (i < tokens.length) {
         // parse the path command and confirm its absolute or relative specification
-        if (/^[a-zA-Z]$/.test(tokens[i])) cmd = tokens[i++];
+        if (/^[a-zA-Z]$/.test(tokens[i].raw)) cmd = tokens[i++].raw;
         const isRel = cmd === cmd.toLowerCase();
 
+        // parse the corresponding node point x,y coordinates based on the command's syntax
         switch (cmd.toUpperCase()) {
           case 'M':
+            // subpaths in svg paths are those substring segments that begin with a move command
             subpathId++;
-            x_raw = tokens[i++];
-            y_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            x_raw = tokens[idx_token].raw;
+            y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
             sx = cx; sy = cy;
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             cmd = isRel ? 'l' : 'L'; // Subsequent coordinate pairs act as LineTo
             break;
           case 'L':
           case 'T':
-            x_raw = tokens[i++];
-            y_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            x_raw = tokens[idx_token].raw;
+            y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             break;
           case 'H':
-            x_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            x_raw = tokens[idx_token].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             break;
           case 'V':
-            y_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            y_raw = tokens[idx_token].raw;
             cy = (isRel ? cy : 0) + parseFloat(y_raw)
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             break;
           case 'C':
             i += 4; // Skip control points (x1, y1, x2, y2)
-            x_raw = tokens[i++];
-            y_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            x_raw = tokens[idx_token].raw;
+            y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             break;
           case 'S':
           case 'Q':
             i += 2; // Skip control point (x1, y1)
-            x_raw = tokens[i++];
-            y_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            x_raw = tokens[idx_token].raw;
+            y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             break;
           case 'A':
             i += 5; // Skip rx, ry, x-axis-rotation, large-arc-flag, sweep-flag
-            x_raw = tokens[i++];
-            y_raw = tokens[i++];
+            idx_token = i++;
+            offset = tokens[idx_token].offset;
+            x_raw = tokens[idx_token].raw;
+            y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, subpathId });
+            nodes.push({ x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId });
             break;
           case 'Z':
             cx = sx; cy = sy;
@@ -299,14 +335,24 @@
         }
       } // end while
 
+      // filter to unique geometric positions before analyzing for distance
+      const seen = new Set();
+      const uniqueNodes = nodes.filter(node => {
+        const key = `${node.subpathId}${node.x},${node.y}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      console.info(`n_nodes={nodes.length}, n_uniq_nodes={uniqueNodes.length}`)
+
       // 2. Find pairs within radius using a spatial hash grid
       const cellSize = Math.max(radius, 1e-6);
       const rSquared = radius * radius;
       const grid = new Map();
       const closePairs = [];
 
-      for (let idx = 0; idx < nodes.length; idx++) {
-        const p = nodes[idx];
+      for (let idx = 0; idx < uniqueNodes.length; idx++) {
+        const p = uniqueNodes[idx];
         const gx = Math.floor(p.x / cellSize);
         const gy = Math.floor(p.y / cellSize);
 
@@ -316,10 +362,11 @@
             if (!cell) continue;
 
             for (const prevIdx of cell) {
-              const prev = nodes[prevIdx];
+              const prev = uniqueNodes[prevIdx];
 
-              // Optionally skip the normal closing overlap of a subpath
-              if (ignoreSubpathClosure && p.subpathId === prev.subpathId && prevIdx === idx - 1) {
+              // Skip comparing the same points and optionally skip the normal closing overlap of a subpath
+              is_same_point = p.offset === prev.offset
+              if (is_same_point || (ignoreSubpathClosure && p.subpathId === prev.subpathId && prevIdx === idx - 1)) {
                 continue;
               }
 
@@ -338,12 +385,12 @@
               }
             }
           }
-        }
+        } // ox
 
         const key = `${gx},${gy}`;
         if (!grid.has(key)) grid.set(key, []);
         grid.get(key).push(idx);
-      }
+      } // uniqueNodes
 
       return closePairs;
     }
