@@ -401,7 +401,7 @@
         seen.add(key);
         return true;
       });
-      console.info(`n_nodes={nodes.length}, n_uniq_nodes={uniqueNodes.length}`)
+      console.info(`n_nodes=${nodes.length}, n_uniq_nodes=${uniqueNodes.length}`)
 
       // 2. Find pairs within radius using a spatial hash grid
       const cellSize = Math.max(radius, 1e-6);
@@ -517,6 +517,9 @@
     fileInput.addEventListener('change', (event) => {
       const file = event.target.files[0];
       if (!file) return;
+
+      // update the document title with the file that was loaded
+      document.title = `Dynamic Local SVG Viewer: ${file.name}`;
 
       const reader = new FileReader();
 
