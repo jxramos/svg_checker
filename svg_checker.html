@@ -152,12 +152,12 @@
       }
 
       const headers = [
-        'Row #', 'Distance', 'Index A', 'Subpath A', 'X A', 'Y A',
+        'Pair#', 'Distance', 'Index A', 'Subpath A', 'X A', 'Y A',
         'Index B', 'Subpath B', 'X B', 'Y B'
       ];
 
       const rowsHtml = pairs.map((cp, idx) => `
-    <tr style="border-bottom: 1px solid #eee;">
+    <tr data-pair-idx="${idx}" style="border-bottom: 1px solid #eee; cursor: pointer;" title="Click to zoom to this node pair">
       <td style="padding: 8px 10px;">${idx + 1}</td>
       <td style="padding: 8px 10px;">${cp.distance.toFixed(6)}</td>
       <td style="padding: 8px 10px;">${cp.indexA}</td>
@@ -182,6 +182,17 @@
     </table>
   `;
       tableWrapper.style.display = 'block';
+
+      const rows = tableWrapper.querySelectorAll('tbody tr');
+      rows.forEach((row) => {
+        row.addEventListener('click', () => {
+          rows.forEach(r => r.style.backgroundColor = '');
+          row.style.backgroundColor = '#eef4ff';
+
+          const pair = pairs[Number(row.dataset.pairIdx)];
+          focusOnPair(pair);
+        });
+      });
     }
 
 
@@ -345,6 +356,33 @@
       applyTransform();
     }
 
+    function focusOnPair(pair, targetZoom = 12) {
+      const svg = container.querySelector('svg');
+      if (!svg) return;
+
+      // Use the marker element if available so nested <g> transforms (e.g., Inkscape layers) are included
+      const marker = pair.markerEl;
+      const pt = svg.createSVGPoint();
+      pt.x = (pair.pointA.x + pair.pointB.x) / 2;
+      pt.y = (pair.pointA.y + pair.pointB.y) / 2;
+
+      const targetEl = marker ? marker.parentNode : svg;
+      const ctm = targetEl.getScreenCTM();
+      if (!ctm) return;
+
+      // Convert SVG coordinates to current screen coordinates, then back to unscaled container coordinates
+      const screenPt = pt.matrixTransform(ctm);
+      const rect = container.getBoundingClientRect();
+      const unscaledX = (screenPt.x - rect.left - panX) / scale;
+      const unscaledY = (screenPt.y - rect.top - panY) / scale;
+
+      // Center the midpoint in the middle of #svg-container
+      scale = Math.min(Math.max(targetZoom, 1), 50);
+      panX = (rect.width / 2) - unscaledX * scale;
+      panY = (rect.height / 2) - unscaledY * scale;
+
+      applyTransform();
+    }
 
 
     fileInput.addEventListener('change', (event) => {
@@ -445,6 +483,9 @@
             marker.setAttribute('stroke', '#FF00FF');
             marker.setAttribute('stroke-width', strokeWidth);
             path.parentNode.appendChild(marker); // append inside the same parent group to preserve Inkscape layer transforms
+
+            // retain reference to marker so focusOnPair can resolve nested group transforms accurately
+            cp.markerEl = marker;
 
             // draw a line from point A to B to reveal the close pairing in question
             const edge = document.createElementNS(svgNS, 'line')
