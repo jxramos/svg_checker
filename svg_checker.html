@@ -127,6 +127,9 @@
     const infoViewbox = document.getElementById('info-viewbox');
     const infoCloseNodesCount = document.getElementById('info-close-nodes-count')
 
+    let highlightedMarker = null;
+    let previousMarkerStyle = null;
+
     // Helper function to split a dimension string (e.g., "210mm" or "100") into number and unit
     function parseDimension(attrValue) {
       if (!attrValue) return { value: null, unit: null };
@@ -257,6 +260,28 @@
       });
     } // renderCloseNodesTable
 
+
+    function highlightPair(pair) {
+      // Restore the previously highlighted circle.
+      if (highlightedMarker) {
+        highlightedMarker.style.stroke = previousMarkerStyle.stroke;
+      }
+
+      const marker = pair?.markerEl;
+      highlightedMarker = marker;
+      if (!marker) {
+        previousMarkerStyle = null;
+        return;
+      }
+
+      // Preserve this circle's original outline so it can be restored later.
+      previousMarkerStyle = {
+        stroke: marker.style.stroke,
+      };
+
+      // Highlight the selected node in bright green
+      marker.style.stroke = '#00ff00';
+    }
 
     /**
      * @typedef {Object} SvgPathNode
@@ -511,6 +536,9 @@
       panY = (rect.height / 2) - unscaledY * scale;
 
       applyTransform();
+
+      // Highlight the node with a different color to differentiate it
+      highlightPair(pair);
     }
 
 
