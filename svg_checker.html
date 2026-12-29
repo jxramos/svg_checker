@@ -116,6 +116,11 @@
     <span class="placeholder">Select an .svg file above to display it here.</span>
   </div>
 
+  <!-- analysis tabs -->
+  <div id="closeNodesPanel" class="tabcontent" role="tabpanel" aria-labelledby="closeNodesTab">
+    <div id="close-nodes-table-wrapper"></div>
+  </div>
+
   <!--Analysis javascript logic-->
   <script>
     const fileInput = document.getElementById('svg-picker');
@@ -142,8 +147,7 @@
       };
     }
 
-    const tableWrapper = document.createElement('div');
-    tableWrapper.id = 'close-nodes-table-wrapper';
+    const tableWrapper = document.getElementById('close-nodes-table-wrapper');
     Object.assign(tableWrapper.style, {
       width: '90%',
       maxWidth: '900px',
@@ -155,7 +159,6 @@
       boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
       display: 'none'
     });
-    container.insertAdjacentElement('afterend', tableWrapper);
 
     function renderCloseNodesTable(pairs) {
       if (!pairs.length) {
