@@ -31,6 +31,40 @@
       box-sizing: border-box;
     }
 
+    /* Style the tab */
+    .tab {
+      overflow: hidden;
+      background-color: #f1f1f1;
+    }
+
+    /* Style the buttons inside the tab */
+    .tab button {
+      background-color: inherit;
+      float: left;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      padding: 14px 16px;
+      transition: 0.3s;
+      font-size: 17px;
+    }
+
+    /* Change background color of buttons on hover */
+    .tab button:hover {
+      background-color: #ddd;
+    }
+
+    /* Create an active/current tablink class */
+    .tab button.active {
+      background-color: #ccc;
+    }
+
+    /* Style the tab content */
+    .tabcontent {
+      display: none;
+      padding: 6px 12px;
+    }
+
     .picker-row {
       display: flex;
       align-items: center;
@@ -116,9 +150,18 @@
     <span class="placeholder">Select an .svg file above to display it here.</span>
   </div>
 
-  <!-- analysis tabs -->
+  <!--analysis tabs-->
+  <div class="tab" role="tablist" aria-label="Path views">
+    <button id="closeNodesTab" class="tablinks" onclick="switchTab(event, 'closeNodesPanel')">Close nodes</button>
+    <button id="subpathTab" class="tablinks" onclick="switchTab(event, 'subpathPanel')">Subpath navigator</button>
+  </div>
   <div id="closeNodesPanel" class="tabcontent" role="tabpanel" aria-labelledby="closeNodesTab">
     <div id="close-nodes-table-wrapper"></div>
+  </div>
+
+  <div id="subpathPanel" class="tabcontent" role="tabpanel" aria-labelledby="subpathTab">
+    <label for="subpathSelect">Subpath</label>
+    <select id="subpathSelect" size="6" aria-label="Select a subpath"></select>
   </div>
 
   <!--Analysis javascript logic-->
@@ -145,6 +188,20 @@
         value: match[1],
         unit: match[2] || ''
       };
+    }
+
+    function switchTab(evt, tabId) {
+      var i, tabcontent, tablinks;
+      tabcontent = document.getElementsByClassName("tabcontent");
+      for (i = 0; i < tabcontent.length; i++) {
+        tabcontent[i].style.display = "none";
+      }
+      tablinks = document.getElementsByClassName("tablinks");
+      for (i = 0; i < tablinks.length; i++) {
+        tablinks[i].className = tablinks[i].className.replace(" active", "");
+      }
+      document.getElementById(tabId).style.display = "block";
+      evt.currentTarget.className += " active";
     }
 
     const tableWrapper = document.getElementById('close-nodes-table-wrapper');
@@ -676,6 +733,9 @@
 
         // Render table of all close node data
         renderCloseNodesTable(allClosePairs);
+
+        // select the close nodes tab by default
+        document.getElementById("closeNodesTab").click();
       };
 
       // --- Zoom & Pan Event Listeners ---
