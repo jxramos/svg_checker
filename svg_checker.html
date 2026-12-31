@@ -357,24 +357,12 @@
      */
 
     /**
-     * @typedef {Object} CloseNodePair
-     * @property {number} distance - The Euclidean distance between pointA and pointB.
-     * @property {number} indexA - The token index of the first node in the parsed node list.
-     * @property {number} indexB - The token index of the second node in the parsed node list.
-     * @property {SvgPathNode} pointA - The first node in the pair.
-     * @property {SvgPathNode} pointB - The second node in the pair.
-     */
-
-    /**
-     * Parses an SVG path `d` attribute and finds pairs of nodes closer than a specified radius.
+     * Parses an SVG path's `d` attribute and returns the set of nodes reflected in the path data.
      *
      * @param {string} dAttribute - The SVG path data string (the `d` attribute).
-     * @param {number} [radius=1e-6] - The maximum distance threshold for two nodes to be considered close.
-     * @param {boolean} [ignoreSubpathClosure=true] - Whether to exclude pairs formed by closing a subpath back onto its starting node.
-     * @returns {CloseNodePair[]} An array of node pairs within the specified radius.
+     * @returns {nodes[SvgPathNode], subpathNodeCounts[int]} An array of node pairs within the specified radius and a second array containing how many nodes are in each subpath in the path.
      */
-    function findCloseSvgNodes(dAttribute, radius = 1e-6, ignoreSubpathClosure = true) {
-      // 1. Extract absolute anchor points from SVG path 'd' string
+    function parseSvgPathNodes(dAttribute) {
       const tokenRe = /[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g;
       const tokens = [...dAttribute.matchAll(tokenRe)].map(m => ({
         raw: m[0],
@@ -383,7 +371,6 @@
       const nodes = [];
       const subpathNodeCounts = [];
       let i = 0, cmd = '', cx = 0, cy = 0, x_raw = 0, y_raw = 0, sx = 0, sy = 0, subpathId = 0, subpathNodeCount = 0;
-
 
       while (i < tokens.length) {
         // parse the path command and confirm its absolute or relative specification
@@ -477,6 +464,31 @@
             break;
         }
       } // end while
+
+      return {
+        nodes: nodes,
+        subpathNodeCounts: subpathNodeCounts,
+      };
+    }
+
+    /**
+     * @typedef {Object} CloseNodePair
+     * @property {number} distance - The Euclidean distance between pointA and pointB.
+     * @property {number} indexA - The token index of the first node in the parsed node list.
+     * @property {number} indexB - The token index of the second node in the parsed node list.
+     * @property {SvgPathNode} pointA - The first node in the pair.
+     * @property {SvgPathNode} pointB - The second node in the pair.
+     */
+
+    /**
+     * Finds pairs of nodes closer than a specified radius.
+     * @param {nodes} - The array of nodes originating from an SVG path.
+     * @param {subpathNodeCounts} - An array of node counts, one per subpath.
+     * @param {number} [radius=1e-6] - The maximum distance threshold for two nodes to be considered close.
+     * @param {boolean} [ignoreSubpathClosure=true] - Whether to exclude pairs formed by closing a subpath back onto its starting node.
+     * @returns {CloseNodePair[]} An array of node pairs within the specified radius.
+     */
+    function findCloseSvgNodes(nodes, subpathNodeCounts, radius = 1e-6, ignoreSubpathClosure = true) {
 
       // filter to unique geometric positions before analyzing for distance
       const seen = new Set();
@@ -681,12 +693,15 @@
         const paths = svgElement.querySelectorAll('path');
         const allClosePairs = [];
 
-        paths.forEach((path) => {
+        for (i = 0; i < paths.length; i++) {
+          const path = paths[i];
           const d = path.getAttribute('d');
           if (!d) return;
 
+          pathData = parseSvgPathNodes(d)
+
           // find all the close node pairs for this path, and integrate them for tabulation
-          closePairs = findCloseSvgNodes(d, minDistance.value);
+          closePairs = findCloseSvgNodes(pathData.nodes, pathData.subpathNodeCounts, minDistance.value);
           allClosePairs.push(...closePairs);
 
           // annotate the SVG path with those close nodes
@@ -716,7 +731,7 @@
             edge.setAttribute('stroke-width', 0.4 * strokeWidth);
             path.parentNode.appendChild(edge); // append inside the same parent group to preserve Inkscape layer transforms
           });
-        });
+        }
 
         // update the SVG info with the found node count
         infoCloseNodesCount.textContent = allClosePairs.length;
