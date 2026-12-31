@@ -177,9 +177,7 @@
     const infoPathCount = document.getElementById('info-path-count');
     const infoCloseNodesCount = document.getElementById('info-close-nodes-count');
 
-    let highlightedMarker = null;
-    let previousMarkerStyle = null;
-
+    // #region SVG Parsing
     // Helper function to split a dimension string (e.g., "210mm" or "100") into number and unit
     function parseDimension(attrValue) {
       if (!attrValue) return { value: null, unit: null };
@@ -190,159 +188,6 @@
         value: match[1],
         unit: match[2] || ''
       };
-    }
-
-    function switchTab(evt, tabId) {
-      var i, tabcontent, tablinks;
-      tabcontent = document.getElementsByClassName("tabcontent");
-      for (i = 0; i < tabcontent.length; i++) {
-        tabcontent[i].style.display = "none";
-      }
-      tablinks = document.getElementsByClassName("tablinks");
-      for (i = 0; i < tablinks.length; i++) {
-        tablinks[i].className = tablinks[i].className.replace(" active", "");
-      }
-      document.getElementById(tabId).style.display = "block";
-      evt.currentTarget.className += " active";
-    }
-
-    const tableWrapper = document.getElementById('close-nodes-table-wrapper');
-    Object.assign(tableWrapper.style, {
-      width: '90%',
-      maxWidth: '900px',
-      maxHeight: '280px',
-      overflowY: 'auto',
-      marginTop: '20px',
-      background: '#ffffff',
-      borderRadius: '8px',
-      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-      display: 'none'
-    });
-
-    function renderCloseNodesTable(pairs) {
-      if (!pairs.length) {
-        tableWrapper.style.display = 'none';
-        tableWrapper.innerHTML = '';
-        return;
-      }
-
-      const headers = [
-        '', // for interactive checkbox marking it reviewed
-        'Pair#',
-        'Distance',
-        'Index<sub>A</sub>',
-        'CMD<sub>A</sub>',
-        'Offset<sub>A</sub>',
-        'X_raw<sub>A</sub>',
-        'Y_raw<sub>A</sub>',
-        'X<sub>A</sub>',
-        'Y<sub>A</sub>',
-        'Subpath<sub>A</sub>',
-        'SubpathNodeIdx<sub>A</sub>',
-        'SubpathNodeCount<sub>A</sub>',
-        'Index<sub>B</sub>',
-        'CMD<sub>B</sub>',
-        'Offset<sub>B</sub>',
-        'X_raw<sub>B</sub>',
-        'Y_raw<sub>B</sub>',
-        'X<sub>B</sub>',
-        'Y<sub>B</sub>',
-        'Subpath<sub>B</sub>',
-        'SubpathNodeIdx<sub>B</sub>',
-        'SubpathNodeCount<sub>B</sub>',
-      ];
-
-      const rowsHtml = pairs.map((cp, idx) => `
-    <tr data-pair-idx="${idx}" style="border-bottom: 1px solid #eee; cursor: pointer;" title="Click to zoom to this node pair">
-      <td style="padding: 8px 10px;" title="Mark this close pair reviewed">
-        <input type="checkbox" class="row-check" aria-label="Mark this pair reviewed">
-      </td>
-      <td style="padding: 8px 10px;">${idx + 1}</td>
-      <td style="padding: 8px 10px;">${cp.distance.toFixed(6)}</td>
-      <td style="padding: 8px 10px;">${cp.indexA}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.cmd}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.offset}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.x_raw}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.y_raw}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.x}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.y}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.subpathId}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.subpathNodeIdx}</td>
-      <td style="padding: 8px 10px;">${cp.pointA.subpathNodeCount}</td>
-      <td style="padding: 8px 10px;">${cp.indexB}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.cmd}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.offset}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.x_raw}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.y_raw}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.x}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.y}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.subpathId}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.subpathNodeIdx}</td>
-      <td style="padding: 8px 10px;">${cp.pointB.subpathNodeCount}</td>
-    </tr>
-  `).join('');
-
-      tableWrapper.innerHTML = `
-    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
-      <thead>
-        <tr>
-          ${headers.map(h => `<th style="position: sticky; top: 0; background: #f8f9fa; padding: 10px; border-bottom: 2px solid #ddd; z-index: 1;">${h}</th>`).join('')}
-        </tr>
-      </thead>
-      <tbody style="font-family: ui-monospace, monospace;">${rowsHtml}</tbody>
-    </table>
-  `;
-      tableWrapper.style.display = 'block';
-
-      const rows = tableWrapper.querySelectorAll('tbody tr');
-      rows.forEach((row) => {
-        // image centering row clicking interaction
-        row.addEventListener('click', () => {
-          rows.forEach(r => r.style.backgroundColor = '');
-          row.style.backgroundColor = '#eef4ff';
-
-          const pair = pairs[Number(row.dataset.pairIdx)];
-          focusOnPair(pair);
-        });
-
-        // row review marking
-        row.querySelector('.row-check').addEventListener('click', (event) => {
-          event.stopPropagation(); // Don't trigger the row's zoom/selection click
-        });
-        row.querySelector('.row-check').addEventListener('change', (event) => {
-          const checked = event.currentTarget.checked;
-          const pair = pairs[Number(row.dataset.pairIdx)];
-
-          row.classList.toggle('is-checked', checked);
-
-          if (pair.markerEl) {
-            pair.markerEl.style.display = checked ? 'none' : '';
-          }
-        });
-      });
-    } // renderCloseNodesTable
-
-
-    function highlightPair(pair) {
-      // Restore the previously highlighted circle.
-      if (highlightedMarker) {
-        highlightedMarker.style.stroke = previousMarkerStyle.stroke;
-      }
-
-      const marker = pair?.markerEl;
-      highlightedMarker = marker;
-      if (!marker) {
-        previousMarkerStyle = null;
-        return;
-      }
-
-      // Preserve this circle's original outline so it can be restored later.
-      previousMarkerStyle = {
-        stroke: marker.style.stroke,
-      };
-
-      // Highlight the selected node in bright green
-      marker.style.stroke = '#00ff00';
     }
 
     /**
@@ -472,6 +317,127 @@
         subpathNodeCounts: subpathNodeCounts,
       };
     }
+    // #endregion
+
+    // #region Close Nodes Analysis
+    const tableWrapper = document.getElementById('close-nodes-table-wrapper');
+    Object.assign(tableWrapper.style, {
+      width: '90%',
+      maxWidth: '900px',
+      maxHeight: '280px',
+      overflowY: 'auto',
+      marginTop: '20px',
+      background: '#ffffff',
+      borderRadius: '8px',
+      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+      display: 'none'
+    });
+
+    function renderCloseNodesTable(pairs) {
+      if (!pairs.length) {
+        tableWrapper.style.display = 'none';
+        tableWrapper.innerHTML = '';
+        return;
+      }
+
+      const headers = [
+        '', // for interactive checkbox marking it reviewed
+        'Pair#',
+        'Distance',
+        'Index<sub>A</sub>',
+        'CMD<sub>A</sub>',
+        'Offset<sub>A</sub>',
+        'X_raw<sub>A</sub>',
+        'Y_raw<sub>A</sub>',
+        'X<sub>A</sub>',
+        'Y<sub>A</sub>',
+        'Subpath<sub>A</sub>',
+        'SubpathNodeIdx<sub>A</sub>',
+        'SubpathNodeCount<sub>A</sub>',
+        'Index<sub>B</sub>',
+        'CMD<sub>B</sub>',
+        'Offset<sub>B</sub>',
+        'X_raw<sub>B</sub>',
+        'Y_raw<sub>B</sub>',
+        'X<sub>B</sub>',
+        'Y<sub>B</sub>',
+        'Subpath<sub>B</sub>',
+        'SubpathNodeIdx<sub>B</sub>',
+        'SubpathNodeCount<sub>B</sub>',
+      ];
+
+      const rowsHtml = pairs.map((cp, idx) => `
+    <tr data-pair-idx="${idx}" style="border-bottom: 1px solid #eee; cursor: pointer;" title="Click to zoom to this node pair">
+      <td style="padding: 8px 10px;" title="Mark this close pair reviewed">
+        <input type="checkbox" class="row-check" aria-label="Mark this pair reviewed">
+      </td>
+      <td style="padding: 8px 10px;">${idx + 1}</td>
+      <td style="padding: 8px 10px;">${cp.distance.toFixed(6)}</td>
+      <td style="padding: 8px 10px;">${cp.indexA}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.cmd}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.offset}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.x_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.y_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.x}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.y}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.subpathId}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.subpathNodeIdx}</td>
+      <td style="padding: 8px 10px;">${cp.pointA.subpathNodeCount}</td>
+      <td style="padding: 8px 10px;">${cp.indexB}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.cmd}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.offset}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.x_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.y_raw}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.x}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.y}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.subpathId}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.subpathNodeIdx}</td>
+      <td style="padding: 8px 10px;">${cp.pointB.subpathNodeCount}</td>
+    </tr>
+  `).join('');
+
+      tableWrapper.innerHTML = `
+    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+      <thead>
+        <tr>
+          ${headers.map(h => `<th style="position: sticky; top: 0; background: #f8f9fa; padding: 10px; border-bottom: 2px solid #ddd; z-index: 1;">${h}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody style="font-family: ui-monospace, monospace;">${rowsHtml}</tbody>
+    </table>
+  `;
+      tableWrapper.style.display = 'block';
+
+      const rows = tableWrapper.querySelectorAll('tbody tr');
+      rows.forEach((row) => {
+        // image centering row clicking interaction
+        row.addEventListener('click', () => {
+          rows.forEach(r => r.style.backgroundColor = '');
+          row.style.backgroundColor = '#eef4ff';
+
+          const pair = pairs[Number(row.dataset.pairIdx)];
+          focusOnPair(pair);
+
+          // Highlight the node with a different color to differentiate it
+          highlightPair(pair);
+        });
+
+        // row review marking
+        row.querySelector('.row-check').addEventListener('click', (event) => {
+          event.stopPropagation(); // Don't trigger the row's zoom/selection click
+        });
+        row.querySelector('.row-check').addEventListener('change', (event) => {
+          const checked = event.currentTarget.checked;
+          const pair = pairs[Number(row.dataset.pairIdx)];
+
+          row.classList.toggle('is-checked', checked);
+
+          if (pair.markerEl) {
+            pair.markerEl.style.display = checked ? 'none' : '';
+          }
+        });
+      });
+    } // renderCloseNodesTable
 
     /**
      * @typedef {Object} CloseNodePair
@@ -556,32 +522,48 @@
 
       return closePairs;
     }
+    // #endregion
 
 
-    // --- Zoom & Pan State ---
-    let scale = 1;
-    let panX = 0;
-    let panY = 0;
-    let isPanning = false;
-    let startX = 0;
-    let startY = 0;
-
-    container.style.overflow = 'hidden';
-    container.style.cursor = 'grab';
-
-    function applyTransform() {
-      const svg = container.querySelector('svg');
-      if (svg) {
-        svg.style.transformOrigin = '0 0';
-        svg.style.transform = 'translate(' + panX + 'px, ' + panY + 'px) scale(' + scale + ')';
+    // #region UI Interactions
+    function switchTab(evt, tabId) {
+      var i, tabcontent, tablinks;
+      tabcontent = document.getElementsByClassName("tabcontent");
+      for (i = 0; i < tabcontent.length; i++) {
+        tabcontent[i].style.display = "none";
       }
+      tablinks = document.getElementsByClassName("tablinks");
+      for (i = 0; i < tablinks.length; i++) {
+        tablinks[i].className = tablinks[i].className.replace(" active", "");
+      }
+      document.getElementById(tabId).style.display = "block";
+      evt.currentTarget.className += " active";
     }
 
-    function resetView() {
-      scale = 1;
-      panX = 0;
-      panY = 0;
-      applyTransform();
+
+    let highlightedMarker = null;
+    let previousMarkerStyle = null;
+
+    function highlightPair(pair) {
+      // Restore the previously highlighted circle.
+      if (highlightedMarker) {
+        highlightedMarker.style.stroke = previousMarkerStyle.stroke;
+      }
+
+      const marker = pair?.markerEl;
+      highlightedMarker = marker;
+      if (!marker) {
+        previousMarkerStyle = null;
+        return;
+      }
+
+      // Preserve this circle's original outline so it can be restored later.
+      previousMarkerStyle = {
+        stroke: marker.style.stroke,
+      };
+
+      // Highlight the selected node in bright green
+      marker.style.stroke = '#00ff00';
     }
 
     function focusOnPair(pair, targetZoom = 12) {
@@ -610,10 +592,35 @@
       panY = (rect.height / 2) - unscaledY * scale;
 
       applyTransform();
-
-      // Highlight the node with a different color to differentiate it
-      highlightPair(pair);
     }
+
+    // #region - Zoom & Pan State
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
+    container.style.overflow = 'hidden';
+    container.style.cursor = 'grab';
+
+    function applyTransform() {
+      const svg = container.querySelector('svg');
+      if (svg) {
+        svg.style.transformOrigin = '0 0';
+        svg.style.transform = 'translate(' + panX + 'px, ' + panY + 'px) scale(' + scale + ')';
+      }
+    }
+
+    function resetView() {
+      scale = 1;
+      panX = 0;
+      panY = 0;
+      applyTransform();
+    }
+    // #endregion - Zoom & Pan State
+    // #endregion UI Interactions
 
 
     fileInput.addEventListener('change', (event) => {
