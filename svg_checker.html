@@ -162,7 +162,8 @@
 
   <div id="subpathPanel" class="tabcontent" role="tabpanel" aria-labelledby="subpathTab">
     <label for="subpathSelect">Subpath</label>
-    <select id="subpathSelect" size="6" aria-label="Select a subpath"></select>
+    <select id="subpathSelect" size="6" aria-label="Select a subpath"
+      title="Select a subpath to highlight it on the image"></select>
   </div>
 
   <!--Analysis javascript logic-->
@@ -176,6 +177,7 @@
     const infoViewbox = document.getElementById('info-viewbox');
     const infoPathCount = document.getElementById('info-path-count');
     const infoCloseNodesCount = document.getElementById('info-close-nodes-count');
+    const subpathSelect = document.getElementById('subpathSelect');
 
     // #region SVG Parsing
     // Helper function to split a dimension string (e.g., "210mm" or "100") into number and unit
@@ -207,16 +209,21 @@
      * Parses an SVG path's `d` attribute and returns the set of nodes reflected in the path data.
      *
      * @param {string} dAttribute - The SVG path data string (the `d` attribute).
+     * @param {int} pathIdx - The index of the SVG path being parsed.
      * @returns {nodes[SvgPathNode], subpathNodeCounts[int]} An array of node pairs within the specified radius and a second array containing how many nodes are in each subpath in the path.
      */
-    function parseSvgPathNodes(dAttribute) {
+    function parseSvgPathNodes(dAttribute, pathIdx) {
       const tokenRe = /[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g;
       const tokens = [...dAttribute.matchAll(tokenRe)].map(m => ({
         raw: m[0],
         offset: m.index
       }));
-      const nodes = [];
       const subpathNodeCounts = [];
+
+      // reset subpath data
+      nodes = []
+      subpathNodeSegments = [0];
+
       let i = 0, cmd = '', cx = 0, cy = 0, x_raw = 0, y_raw = 0, sx = 0, sy = 0, subpathId = 0, subpathNodeCount = 0;
 
       while (i < tokens.length) {
@@ -307,6 +314,14 @@
 
             // retain the subpath's node count
             subpathNodeCounts.push(subpathNodeCount)
+            subpathNodeSegments.push(i);
+
+            // integrate this subpath option
+            let opt = document.createElement("option");
+            opt.value = subpathNodeCounts.length;
+            opt.innerHTML = `Path ${pathIdx}, Subpath ${subpathNodeCounts.length} : ${subpathNodeCount} nodes`;
+            subpathSelect.append(opt);
+
             subpathNodeCount = 0; // reset the node count
             break;
         }
@@ -708,7 +723,7 @@
           const d = path.getAttribute('d');
           if (!d) return;
 
-          pathData = parseSvgPathNodes(d)
+          pathData = parseSvgPathNodes(d, i + 1)
 
           // find all the close node pairs for this path, and integrate them for tabulation
           closePairs = findCloseSvgNodes(pathData.nodes, pathData.subpathNodeCounts, minDistance.value);
