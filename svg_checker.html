@@ -141,6 +141,7 @@
       <div>Height: <span id="info-height">—</span></div>
       <div>Units: <span id="info-units">—</span></div>
       <div>ViewBox: <span id="info-viewbox">—</span></div>
+      <div>Number Paths: <span id="info-path-count">—</span></div>
       <div>Number Close Nodes: <span id="info-close-nodes-count">—</span></div>
     </div>
   </div>
@@ -173,7 +174,8 @@
     const infoHeight = document.getElementById('info-height');
     const infoUnits = document.getElementById('info-units');
     const infoViewbox = document.getElementById('info-viewbox');
-    const infoCloseNodesCount = document.getElementById('info-close-nodes-count')
+    const infoPathCount = document.getElementById('info-path-count');
+    const infoCloseNodesCount = document.getElementById('info-close-nodes-count');
 
     let highlightedMarker = null;
     let previousMarkerStyle = null;
@@ -635,6 +637,7 @@
           infoHeight.textContent = '—';
           infoUnits.textContent = '—';
           infoViewbox.textContent = '—';
+          infoPathCount.textContent = '-';
           infoCloseNodesCount.textContent = '—';
 
           renderCloseNodesTable([]);
@@ -733,7 +736,8 @@
           });
         }
 
-        // update the SVG info with the found node count
+        // update the SVG info with the found path and node count
+        infoPathCount.textContent = paths.length;
         infoCloseNodesCount.textContent = allClosePairs.length;
 
         // Ensure XML namespace exists on the root <svg> element
