@@ -541,6 +541,8 @@
 
 
     // #region UI Interactions
+    const svgNS = 'http://www.w3.org/2000/svg';
+
     function switchTab(evt, tabId) {
       var i, tabcontent, tablinks;
       tabcontent = document.getElementsByClassName("tabcontent");
@@ -607,6 +609,20 @@
       panY = (rect.height / 2) - unscaledY * scale;
 
       applyTransform();
+    }
+
+    function markPoint(x, y, elem, markerRadius, strokeWidth) {
+      const marker = document.createElementNS(svgNS, 'circle');
+      marker.setAttribute('class', 'debug-close-node-marker');
+      marker.setAttribute('cx', x);
+      marker.setAttribute('cy', y);
+      marker.setAttribute('r', markerRadius);
+      marker.setAttribute('fill', 'rgba(255, 0, 0, 0.33)');
+      marker.setAttribute('stroke', '#FF00FF');
+      marker.setAttribute('stroke-width', strokeWidth);
+      elem.parentNode.appendChild(marker); // append inside the same parent group to preserve Inkscape layer transforms
+
+      return marker
     }
 
     // #region - Zoom & Pan State
@@ -703,7 +719,6 @@
 
         // Construct full W3C namespaces dynamically to avoid truncation
         console.info("Analyzing svg path information.")
-        const svgNS = 'http://www.' + 'w3.org/2000/svg';
 
         // Clean up any existing debug markers from previous runs
         svgElement.querySelectorAll('.debug-close-node-marker').forEach(el => el.remove());
@@ -733,15 +748,7 @@
           closePairs.forEach(cp => {
 
             // mark the A point of the pair to use as the basis of the highlight
-            const marker = document.createElementNS(svgNS, 'circle');
-            marker.setAttribute('class', 'debug-close-node-marker');
-            marker.setAttribute('cx', cp.pointA.x);
-            marker.setAttribute('cy', cp.pointA.y);
-            marker.setAttribute('r', markerRadius);
-            marker.setAttribute('fill', 'rgba(255, 0, 0, 0.33)');
-            marker.setAttribute('stroke', '#FF00FF');
-            marker.setAttribute('stroke-width', strokeWidth);
-            path.parentNode.appendChild(marker); // append inside the same parent group to preserve Inkscape layer transforms
+            marker = markPoint(cp.pointA.x, cp.pointA.y, path, markerRadius, strokeWidth);
 
             // retain reference to marker so focusOnPair can resolve nested group transforms accurately
             cp.markerEl = marker;
