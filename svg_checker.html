@@ -209,10 +209,10 @@
      * Parses an SVG path's `d` attribute and returns the set of nodes reflected in the path data.
      *
      * @param {string} dAttribute - The SVG path data string (the `d` attribute).
-     * @param {int} pathIdx - The index of the SVG path being parsed.
+     * @param {int} pathId - The ID of the SVG path being parsed.
      * @returns {nodes[SvgPathNode], subpathNodeCounts[int]} An array of node pairs within the specified radius and a second array containing how many nodes are in each subpath in the path.
      */
-    function parseSvgPathNodes(dAttribute, pathIdx) {
+    function parseSvgPathNodes(dAttribute, pathId) {
       const tokenRe = /[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g;
       const tokens = [...dAttribute.matchAll(tokenRe)].map(m => ({
         raw: m[0],
@@ -244,7 +244,7 @@
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
             sx = cx; sy = cy;
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             cmd = isRel ? 'l' : 'L'; // Subsequent coordinate pairs act as LineTo
             break;
           case 'L':
@@ -256,7 +256,7 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'H':
             subpathNodeCount++;
@@ -264,7 +264,7 @@
             offset = tokens[idx_token].offset;
             x_raw = tokens[idx_token].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'V':
             subpathNodeCount++;
@@ -272,7 +272,7 @@
             offset = tokens[idx_token].offset;
             y_raw = tokens[idx_token].raw;
             cy = (isRel ? cy : 0) + parseFloat(y_raw)
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'C':
             subpathNodeCount++;
@@ -283,7 +283,7 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'S':
           case 'Q':
@@ -295,7 +295,7 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'A':
             subpathNodeCount++;
@@ -306,7 +306,7 @@
             y_raw = tokens[i++].raw;
             cx = (isRel ? cx : 0) + parseFloat(x_raw);
             cy = (isRel ? cy : 0) + parseFloat(y_raw);
-            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
+            nodes.push({ cmd: cmd, x: cx, y: cy, x_raw: x_raw, y_raw: y_raw, offset: offset, pathId: pathId, subpathId: subpathId, subpathNodeIdx: subpathNodeCount });
             break;
           case 'Z':
             // end of subpath
@@ -319,7 +319,7 @@
             // integrate this subpath option
             let opt = document.createElement("option");
             opt.value = subpathNodeCounts.length;
-            opt.innerHTML = `Path ${pathIdx}, Subpath ${subpathNodeCounts.length} : ${subpathNodeCount} nodes`;
+            opt.innerHTML = `Path ${pathId}, Subpath ${subpathNodeCounts.length} : ${subpathNodeCount} nodes`;
             subpathSelect.append(opt);
 
             subpathNodeCount = 0; // reset the node count
@@ -542,6 +542,7 @@
 
     // #region UI Interactions
     const svgNS = 'http://www.w3.org/2000/svg';
+    let path2Nodes = {};
 
     function switchTab(evt, tabId) {
       var i, tabcontent, tablinks;
@@ -611,14 +612,14 @@
       applyTransform();
     }
 
-    function markPoint(x, y, elem, markerRadius, strokeWidth) {
+    function markPoint(x, y, elem, markerRadius, markerFill, strokeColor, strokeWidth, markerClass) {
       const marker = document.createElementNS(svgNS, 'circle');
-      marker.setAttribute('class', 'debug-close-node-marker');
+      marker.setAttribute('class', markerClass);
       marker.setAttribute('cx', x);
       marker.setAttribute('cy', y);
       marker.setAttribute('r', markerRadius);
-      marker.setAttribute('fill', 'rgba(255, 0, 0, 0.33)');
-      marker.setAttribute('stroke', '#FF00FF');
+      marker.setAttribute('fill', markerFill);
+      marker.setAttribute('stroke', strokeColor);
       marker.setAttribute('stroke-width', strokeWidth);
       elem.parentNode.appendChild(marker); // append inside the same parent group to preserve Inkscape layer transforms
 
@@ -727,18 +728,27 @@
         const vb = svgElement.viewBox.baseVal;
         const svgWidth = (vb && vb.width) ? vb.width : svgElement.getBoundingClientRect().width || 500;
         const markerRadius = svgWidth * 0.01;
+        const markerFill = 'rgba(255, 0, 0, 0.33)';
+        const strokeColor = '#FF00FF';
         const strokeWidth = markerRadius * 0.2;
+        const markerClass = 'debug-close-node-marker';
 
         // Examine every path for points in that path that are too close to each other
         const paths = svgElement.querySelectorAll('path');
         const allClosePairs = [];
 
+        path2Nodes = {}; // reset path selection data
+
         for (i = 0; i < paths.length; i++) {
           const path = paths[i];
+          const pathId = i + 1;
           const d = path.getAttribute('d');
           if (!d) return;
 
-          pathData = parseSvgPathNodes(d, i + 1)
+          pathData = parseSvgPathNodes(d, pathId)
+
+          // keep track of path data for subpath selection
+          path2Nodes[pathId] = pathData.nodes;
 
           // find all the close node pairs for this path, and integrate them for tabulation
           closePairs = findCloseSvgNodes(pathData.nodes, pathData.subpathNodeCounts, minDistance.value);
@@ -748,7 +758,7 @@
           closePairs.forEach(cp => {
 
             // mark the A point of the pair to use as the basis of the highlight
-            marker = markPoint(cp.pointA.x, cp.pointA.y, path, markerRadius, strokeWidth);
+            marker = markPoint(cp.pointA.x, cp.pointA.y, path, markerRadius, markerFill, strokeColor, strokeWidth, markerClass);
 
             // retain reference to marker so focusOnPair can resolve nested group transforms accurately
             cp.markerEl = marker;
@@ -834,6 +844,33 @@
         if (container.querySelector('svg')) resetView();
       });
 
+      subpathSelect.addEventListener("change", (event) => {
+        // clear any previously marked points
+        const svgElement = document.querySelector("#svg-container").querySelector('svg');
+        marked_points = svgElement.querySelectorAll(".pathSelected");
+        for (i = 0; i < marked_points.length; i++) {
+          mp = marked_points[i];
+          mp.parentNode.removeChild(mp);
+        }
+
+        // parse the listbox text to retrieve the selected path and subpath
+        subpathSelectText = event.target.options[event.target.value - 1].text
+        const match = subpathSelectText.match(/Path (\d+), Subpath (\d+) :/);
+        pathId = parseInt(match[1])
+        subpathId = parseInt(match[2])
+
+        // filter and mark those nodes which match the selection
+        const path = svgElement.querySelectorAll('path')[pathId - 1];
+        const subpathNodes = path2Nodes[pathId].filter(n => n.subpathId === subpathId);
+        markerRadius = 0.25;
+        markerFill = 'rgba(0, 255, 0, 0.1)';
+        strokeColor = '#66FF33';
+        strokeWidth = 0.05;
+        for (i = 0; i < subpathNodes.length; i++) {
+          node = subpathNodes[i];
+          markPoint(node.x, node.y, path, markerRadius, markerFill, strokeColor, strokeWidth, 'pathSelected')
+        }
+      });
 
       reader.readAsText(file);
     });
